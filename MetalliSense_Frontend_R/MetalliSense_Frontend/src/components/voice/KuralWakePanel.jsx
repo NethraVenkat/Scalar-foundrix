@@ -1,3 +1,4 @@
+import {voiceCardText} from '../../services/voiceFormContent';
 import LiveWordsSlot from './LiveWordsSlot';
 import {VoiceActionPanel} from './VoiceActionPanel';
 import './KuralMenuLayout.css';
@@ -45,6 +46,7 @@ export function KuralCanvas({state,level=0,card=false}){
  return <canvas ref={canvas} className="kural-orb-canvas" aria-hidden="true" data-palette={key} data-motion={hidden||!visible||reduced||key==='err'?'static':'running'}/>;
 }
 export function collisionOffset(box,obstacles,viewportHeight){let offset=0;for(let i=0;i<8;i++){const hit=obstacles.find(r=>box.left<r.right+8&&box.right>r.left-8&&box.top-offset<r.bottom+8&&box.bottom-offset>r.top-8);if(!hit)break;const next=box.bottom-hit.top+12;if(next<=offset)break;offset=Math.min(next,Math.max(0,Math.min(viewportHeight-160,box.top-24)));}return offset;}
+export const menuViewportTop=(anchorTop,height,viewportHeight)=>Math.max(24,Math.min(anchorTop-height-12,viewportHeight-height-24));
 export function KuralAnswer({text,progress,muted,reduced,mode='speaking'}){
  const [showMore,setShowMore]=useState(false),[clipped,setClipped]=useState(false),viewport=useRef(null),id=useId();
  useLayoutEffect(()=>{setShowMore(false);},[text]);
@@ -79,22 +81,30 @@ export default function KuralWakePanel({wake,lang='en',muted=false,panelState='i
  const collapse=()=>{expectPermission.current=false;setExpanded(false);setOpen(false);onClose?.();orb.current?.focus({preventScroll:true});};
  const close=(options={})=>{onPopupDismiss?.();setOpen(false);if(options.restoreFocus!==false)orb.current?.focus({preventScroll:true});};
  const toggle=()=>{if(open)close();else{setExpanded(false);setOpen(true);}};
+ useEffect(()=>{
+  if(!open||!popup.current)return;
+  const node=popup.current;
+  const place=()=>{const anchor=orb.current?.getBoundingClientRect();if(!anchor)return;const height=node.getBoundingClientRect().height;node.style.position='fixed';node.style.bottom='auto';node.style.top=`${menuViewportTop(anchor.top,height,innerHeight)}px`;};
+  place();const observer=new ResizeObserver(place);observer.observe(node);window.addEventListener('resize',place);
+  return()=>{observer.disconnect();window.removeEventListener('resize',place);};
+ },[open,lift]);
  useEffect(()=>{if(!open&&!expanded)return;const escape=event=>{if(event.key!=='Escape')return;event.preventDefault();if(open)close();else collapse();};document.addEventListener('keydown',escape);return()=>document.removeEventListener('keydown',escape);},[open,expanded]);
  useEffect(()=>{if(!open)return;popup.current?.querySelector('button')?.focus({preventScroll:true});const outside=e=>{if(!root.current?.contains(e.target)){onPopupDismiss?.();setOpen(false);}};document.addEventListener('pointerdown',outside);return()=>document.removeEventListener('pointerdown',outside);},[open]);
  useEffect(()=>{if(hidden)return;let timer;
-  const measure=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(!root.current)return;const rootStyle=getComputedStyle(root.current),rest=parseFloat(rootStyle.getPropertyValue('--rest-size')),right=Math.max(24,parseFloat(rootStyle.right)||24),bottom=Math.max(24,(parseFloat(rootStyle.bottom)||24)-(parseFloat(root.current.style.getPropertyValue('--kural-lift'))||0));const box={left:innerWidth-right-Math.min(280,innerWidth-48),right:innerWidth-right,top:innerHeight-bottom-rest-252,bottom:innerHeight-bottom};
+  const measure=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(!root.current)return;const rootStyle=getComputedStyle(root.current),rest=parseFloat(rootStyle.getPropertyValue('--rest-size')),right=Math.max(24,parseFloat(rootStyle.right)||24),bottom=Math.max(24,(parseFloat(rootStyle.bottom)||24)-(parseFloat(root.current.style.getPropertyValue('--kural-lift'))||0));const box={left:innerWidth-right-Math.min(280,innerWidth-48),right:innerWidth-right,top:innerHeight-bottom-rest-(expanded?252:0),bottom:innerHeight-bottom};
    const obstacles=[...document.querySelectorAll('main button,[data-primary-action]')].filter(e=>!root.current.contains(e)&&!e.disabled).map(e=>e.getBoundingClientRect()).filter(r=>r.width&&r.height&&r.top<innerHeight&&r.bottom>0&&r.left<box.right&&r.right>box.left);
    setLift(collisionOffset(box,obstacles,innerHeight));
-  },80);};measure();window.addEventListener('resize',measure);window.addEventListener('scroll',measure,true);const observer=new MutationObserver(records=>{if(records.some(record=>!root.current?.contains(record.target)))measure();});observer.observe(document.querySelector('main')||document.body,{childList:true,subtree:true});return()=>{clearTimeout(timer);observer.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true);};},[hidden]);
+  },80);};measure();window.addEventListener('resize',measure);window.addEventListener('scroll',measure,true);const observer=new MutationObserver(records=>{if(records.some(record=>!root.current?.contains(record.target)))measure();});observer.observe(document.querySelector('main')||document.body,{childList:true,subtree:true});return()=>{clearTimeout(timer);observer.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true);};},[hidden,expanded]);
 
  if(hidden)return null;
+ const bodyLang=actionState?lang:(playingAnswer?.language||answer?.language||lang);
  const primary=statusLabel(state,muted);
  const onset=state==='waiting'&&Number(level)>=.08; // Existing .01 PCM RMS x8 display level, visual only.
  const displayAnswer=typeof answer==='string'?answer:answer?.displayText||'';
  const playingDisplay=typeof playingAnswer==='string'?playingAnswer:playingAnswer?.displayText||'';
  const words=state==='processing'?heard:state==='speaking'?playingDisplay:muted&&!['listening','processing','permission'].includes(state)?displayAnswer:'';
  const progress=playbackProgress===undefined?presentation.progress:playbackProgress;
- const copy=actionState?[actionState.phase==='confirm'?'LISTENING':actionState.level||'VOICE ACTION',actionState.prompt||actionState.result||'Action review']:muted?['MUTED','Answer on screen']:({listening:['LISTENING','Go ahead\u2026'],processing:['UNDERSTANDING','One moment\u2026'],speaking:['SPEAKING',"Here's the answer"]})[state];
+ const copy=actionState?[actionState.phase==='confirm'?'LISTENING':actionState.level||'VOICE ACTION',voiceCardText(actionState.prompt||actionState.result||'Action review',bodyLang)]:muted?['MUTED','Answer on screen']:({listening:['LISTENING','Go ahead\u2026'],processing:['UNDERSTANDING','One moment\u2026'],speaking:['SPEAKING',"Here's the answer"]})[state];
  const userToggle=()=>{expectPermission.current=!wake.enabled;onToggle?.();};
  const activate=()=>{if(['permission','unavailable','error'].includes(state)){expectPermission.current=true;(onRetry||onToggle)?.();return;}if(!wake.enabled&&!wake.speaking&&!['listening','processing'].includes(state)){userToggle();return;}toggle();};
  return <div ref={root} className={`kural-floating kural-state-${key}${expanded?' is-expanded':' is-ready'}${onset?' has-onset':''}`} data-wake-state={state} data-card-open={expanded} style={{'--kural-lift':`${lift}px`}} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();if(open)close();else if(expanded)collapse();}}}>
@@ -105,7 +115,7 @@ export default function KuralWakePanel({wake,lang='en',muted=false,panelState='i
    {!actionState&&['listening','processing'].includes(state)&&<LiveWordsSlot value={liveWords} reduced={reduced}/>}
    {!actionState&&words&&<KuralAnswer text={words} mode={state==='processing'?'transcript':'speaking'} progress={progress} muted={muted} reduced={reduced}/>}
    {(actionState?.phase==='confirm'||actionState?.capturing||!actionState&&state==='listening')&&<svg className="kural-live-wave" viewBox="0 0 240 28" aria-label="Microphone level">{Array.from({length:40},(_,i)=>{const h=2+Math.min(1,Number(level)||0)*22*(.4+.6*Math.abs(Math.sin(i*1.7)));return <rect key={i} x={i*6} y={(28-h)/2} width="2" height={h} rx="1"/>;})}</svg>}
-   {actionState&&<VoiceActionPanel state={actionState} onCancel={onActionCancel}/>}
+   {actionState&&<VoiceActionPanel state={actionState} lang={bodyLang} onCancel={onActionCancel}/>}
    {debugLine&&<small className="kural-route-debug">{debugLine}</small>}
   </div><div className="kural-orb-stage"><button ref={orb} className="kural-floating-orb" type="button" aria-label={`Kural assistant - ${primary}. ${wake.enabled?'Open controls':'Enable hands-free'}`} aria-haspopup="dialog" aria-describedby={!expanded?'kural-ready-tooltip':undefined} aria-expanded={open} onClick={activate} onKeyDown={e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();e.stopPropagation();if(!e.repeat)activate();}}} onKeyUp={e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();e.stopPropagation();}}}><span className="kural-orb-halo" aria-hidden="true"/><span className="kural-orb-ring" aria-hidden="true"/><KuralCanvas state={state} level={level} card={expanded}/></button></div><span id="kural-ready-tooltip" role="tooltip" className="kural-ready-tooltip">{state==='permission'?'Allow microphone':['unavailable','error'].includes(state)?'Unavailable \u2014 tap to retry':wake.enabled?<>Say <span className="kural-wake-tag">Kural</span></>:'Tap to turn on'}</span>
  </div>;

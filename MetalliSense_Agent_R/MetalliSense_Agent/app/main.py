@@ -713,25 +713,6 @@ async def clear_chat_history():
         )
 
 
-@app.post('/copilot/handover', tags=['Voice'])
-async def transcribe_handover(audio: UploadFile = File(...)):
-    import asyncio
-    from copilot.gnani_batch import GnaniBatchClient, HandoverError, MAX_BYTES, validate_audio
-    from copilot.gnani_client import _env_bool
-    if not _env_bool('HANDOVER_ENABLED'):
-        raise HTTPException(status_code=404, detail={'code': 'handover_disabled'})
-    try:
-        data = await audio.read(MAX_BYTES + 1)
-        wav, duration = await asyncio.to_thread(validate_audio, data)
-        return await GnaniBatchClient().transcribe(wav, duration)
-    except HandoverError as error:
-        raise HTTPException(status_code=error.status, detail={'code': error.code}) from None
-    except Exception:
-        raise HTTPException(status_code=502, detail={'code': 'handover_unavailable'}) from None
-    finally:
-        await audio.close()
-
-
 @app.post('/copilot/voice/wake-check',tags=['Voice'])
 async def wake_check_audio(audio: UploadFile = File(...), page: str = Form('/'), x_voice_session: str = Header('')):
     from copilot.wake_check import checker,enabled
@@ -771,6 +752,7 @@ async def transcribe_audio(audio: UploadFile = File(...), language: Optional[str
     }
     ```
     """
+    from copilot.gnani_client import _env_bool
     from copilot.voice_auth import AUTH as voice_auth
     private_capture=no_store or x_voice_no_store.lower()=='true' or purpose=='passcode' or voice_auth.sensitive(x_voice_session)
     if private_capture:
@@ -798,7 +780,10 @@ async def transcribe_audio(audio: UploadFile = File(...), language: Optional[str
         
         try:
             # Transcribe
-            result = await asyncio.to_thread(voice_service.transcribe_audio, tmp_path, language)
+            if _env_bool('STT_CONTEXT_ENABLED') or _env_bool('STT_AUTO_LANGUAGE'):
+                result = await asyncio.to_thread(voice_service.transcribe_audio, tmp_path, language, purpose=purpose)
+            else:
+                result = await asyncio.to_thread(voice_service.transcribe_audio, tmp_path, language)
             return TranscriptionResponse(**result)
         finally:
             # Clean up temp file

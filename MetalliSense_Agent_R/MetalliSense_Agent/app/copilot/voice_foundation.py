@@ -137,7 +137,7 @@ def delete(date:str,x_voice_admin:str=Header('')):
 def log_interaction(content,sid,purpose,no_store=False,page='/'):
     """Opt-in ordinary capture evidence. Never log challenge audio or transcript."""
     if not flag('VOICE_AUDIO_LOG_ENABLED') or not sid or not AUTH.valid_session(sid) or no_store or AUTH.sensitive(sid) or purpose=='passcode':return None
-    from .gnani_batch import validate_audio
+    from .audio_validation import validate_audio
     try:
         wav,_=validate_audio(content);event_id=secrets.token_hex(16)
         stored=AUDIO.store(wav,event_id,sid,'wake' if purpose=='wake' else 'command',page=page)
@@ -161,7 +161,7 @@ def private_transcription(content,language):
     except Exception:raise HTTPException(422,'Private capture requires complete PCM WAV') from None
     client=get_gnani_client()
     try:
-        result=client.transcribe(content,language,max_attempts=1,output_format='codemix')
+        result=client.transcribe(content,language,max_attempts=1,output_format='codemix',purpose='private')
         return {k:v for k,v in result.items() if k in ['text','language','success','detected_language_code']}
     except Exception:raise HTTPException(502,'Private transcription unavailable') from None
     finally:client.last_error=None
