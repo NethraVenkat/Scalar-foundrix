@@ -61,7 +61,8 @@ The Agent **does need configuration** for real Kural speech and Groq chat. Edit 
 | `VOICE_AUDIO_LOG_ENABLED` | `false` recommended; optional consented local recording only |
 | `VOICE_AUDIO_RETENTION_DAYS` | `7` for optional audio retention; audit retention is separate |
 | `VOICE_USERS` | Local JSON array of test-user salted-hash entries |
-| `STT_CONTEXT_ENABLED`, `TTS_AUDIO_TAGS`, `STT_AUTO_LANGUAGE`, `GNANI_TTS_STREAM`, `LIVE_WORDS_ENABLED` | `false` |
+| `TTS_AUDIO_TAGS` | `true` (Timbre expressive tags; preferred in 13/15 listening pairs, Tamil 5/5) |
+| `STT_CONTEXT_ENABLED`, `STT_AUTO_LANGUAGE`, `GNANI_TTS_STREAM`, `LIVE_WORDS_ENABLED` | `false` |
 
 Sources: [client](../MetalliSense_Agent_R/MetalliSense_Agent/app/copilot/gnani_client.py), [Groq configuration](../MetalliSense_Agent_R/MetalliSense_Agent/app/copilot/groq_explainer.py), [identity/audio setup](../MetalliSense_Agent_R/MetalliSense_Agent/DOCS/F16_VOICE_FOUNDATION.md), [latest experiment report](../MetalliSense_Agent_R/MetalliSense_Agent/DOCS/STAGE2_6_REPORT.md).
 
@@ -105,7 +106,7 @@ VITE_LIVE_WORDS_MOCK=false
 
 These are public demo opt-ins, not new code defaults. The existing Hindi language selector requires the everywhere/tour flags; preserve those for a Hindi demonstration. Hands-free still requires its explicit runtime toggle and microphone consent. `VITE_VOICE_AUDIO_LOG` should only become true when the backend audio flag is also enabled and everyone consents. Approved Tamil tour files are already packaged. [Feature overview](../MetalliSense_Agent_R/MetalliSense_Agent/DOCS/README_DRAFT.md) · [Hindi selector](../MetalliSense_Frontend_R/MetalliSense_Frontend/src/hooks/useSpeak.js).
 
-Restart Vite after changes. Keep all API keys and `VOICE_USERS` out of `VITE_` variables. Experimental context, audio tags, auto-language, streaming and live-word modes remain off per [Stage 2.5](../MetalliSense_Agent_R/MetalliSense_Agent/DOCS/STAGE2_5_REPORT.md) and [Stage 2.6](../MetalliSense_Agent_R/MetalliSense_Agent/DOCS/STAGE2_6_REPORT.md).
+Restart Vite after changes. Keep all API keys and `VOICE_USERS` out of `VITE_` variables. Timbre audio tags are on (preferred in a 15-pair listening test); experimental context, auto-language, streaming and live-word modes remain off per [Stage 2.5](../MetalliSense_Agent_R/MetalliSense_Agent/DOCS/STAGE2_5_REPORT.md) and [Stage 2.6](../MetalliSense_Agent_R/MetalliSense_Agent/DOCS/STAGE2_6_REPORT.md).
 
 ## Start the full app
 
