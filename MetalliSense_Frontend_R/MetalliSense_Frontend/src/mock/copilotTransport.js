@@ -1,5 +1,7 @@
 // Only voice/chat/validated phrasing leave the factory mock; plant APIs stay local.
 export async function tryRealCopilot(fetchAgent, url, init = {}, timeout = 30000) {
+  // A hosted browser demo must never contact a visitor's localhost Agent.
+  if (import.meta.env.VITE_MOCK_STANDALONE === 'true') return null;
   const target = new URL(url);
   const base = new URL(import.meta.env.VITE_COPILOT_BASE_URL || 'http://localhost:8001');
   if (target.origin !== base.origin || !/^\/copilot\/(?:voice\/|chat(?:\/history)?$|evon\/phrase$)/.test(target.pathname)) return null;

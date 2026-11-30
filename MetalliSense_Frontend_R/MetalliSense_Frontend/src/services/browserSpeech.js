@@ -46,12 +46,12 @@ export async function startWavRecording({ onLevel = () => {}, maxMs = 30000, cap
 
 // Send a recorded WAV to Wispr through the Agent. Returns { text, success, error }.
 // `purpose` ("heat:chemistry" …) tells the Agent what the operator is expected to say.
-export async function transcribeWithWispr(file, language, purpose) {
+export async function transcribeWithWispr(file, language, purpose, { timeout } = {}) {
   try {
-    const response = await transcribeAudio(file, language, purpose ? { purpose } : {});
+    const response = await transcribeAudio(file, language, { purpose, timeout });
     return response.data;
   } catch (error) {
-    return { text: '', success: false, error: error?.response ? `agent_http_${error.response.status}` : 'agent_unreachable' };
+    return { text: '', success: false, error: error?.code === 'ECONNABORTED' ? 'agent_timeout' : error?.response ? `agent_http_${error.response.status}` : 'agent_unreachable' };
   }
 }
 
@@ -98,8 +98,8 @@ export function speakBrowser(text, lang = 'ta', { signal, onStart, rate = 1 } = 
     const utter = new globalThis.SpeechSynthesisUtterance(text);
     utter.lang = speechLocale(lang);
     const voice = pickVoice(utter.lang);
-    if (!voice && (synth.getVoices?.() || []).length && !utter.lang.startsWith('en')) { resolve({ failed: true, noVoice: true }); return; }
-    if (voice) utter.voice = voice;
+    if (!voice) { resolve({ failed: true, noVoice: true }); return; }
+    utter.voice = voice;
     utter.rate = rate;
     let done = false;
     const finish = (failed = false) => {

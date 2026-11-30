@@ -1,7 +1,7 @@
 // Round 2 · Voice heat sheet: the visual pieces of the main screen.
 // Same palette, cards and fonts as the rest of MetalliSense (primary / metal / Montserrat).
 import React, { useEffect, useRef } from 'react';
-import { Check, ShieldCheck, ShieldAlert, ShieldX, ArrowRight, Send, Download, CheckCircle2, User, Bot } from 'lucide-react';
+import { Check, ShieldCheck, ShieldAlert, ShieldX, ArrowRight, Send, Download, CheckCircle2, User, Bot, ChevronDown } from 'lucide-react';
 import Badge from '../components/common/Badge';
 import Button from '../components/common/Button';
 import { ELEMENTS } from './heatFlow';
@@ -12,14 +12,15 @@ const MATERIAL = { PIG_IRON: 'Pig iron', RETURNS: 'Returns', STEEL_SCRAP: 'Steel
 const fmtPct = (el, v) => (v == null ? '—' : Number(v).toFixed(el === 'P' || el === 'S' ? 3 : 2));
 
 // ── Step tracker ────────────────────────────────────────────────────────────
-export function StepTracker({ steps, current }) {
+export function StepTracker({ steps, current, onSelect }) {
   return (
     <ol className="grid grid-cols-2 md:grid-cols-4 gap-3" aria-label="Heat steps">
       {steps.map((st, i) => {
         const done = i < current; const active = i === current;
         return (
-          <li key={st.id} aria-current={active ? 'step' : undefined}
-            className={`flex items-center gap-3 rounded-xl border px-4 py-3 transition-all duration-300 ${done ? 'border-primary-300 bg-primary-50' : active ? 'border-primary-500 bg-white shadow-metal-lg' : 'border-metal-200 bg-white/70'}`}>
+          <li key={st.id} aria-current={active ? 'step' : undefined}>
+            <button type="button" onClick={() => onSelect?.(st.id)}
+            className={`flex w-full items-center gap-3 rounded-xl text-left hover:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500 border px-4 py-3 transition-all duration-300 ${done ? 'border-primary-300 bg-primary-50' : active ? 'border-primary-500 bg-white shadow-metal-lg' : 'border-metal-200 bg-white/70'}`}>
             <span className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${done ? 'bg-gradient-metal text-white' : active ? 'bg-primary-100 text-primary-700 ring-2 ring-primary-500' : 'bg-metal-100 text-metal-500'}`}>
               {done ? <Check size={18} strokeWidth={3} /> : i + 1}
               {active && <span className="absolute inset-0 rounded-full ring-2 ring-primary-400 animate-ping opacity-40" />}
@@ -28,6 +29,7 @@ export function StepTracker({ steps, current }) {
               <span className={`block text-sm font-bold ${done || active ? 'text-metal-900' : 'text-metal-500'}`}>{st.label}</span>
               <span className="block truncate text-xs text-metal-500">{st.hint}</span>
             </span>
+            </button>
           </li>
         );
       })}
@@ -36,15 +38,15 @@ export function StepTracker({ steps, current }) {
 }
 
 // ── Mic button with a live level ring ───────────────────────────────────────
-export function MicButton({ listening, busy, canListen, level, onDown, onUp, onLeave, icon, auto = false }) {
+export function MicButton({ listening, busy, canListen, level, onClick, icon, auto = false }) {
   const ring = listening ? 1 + Math.min(level, 1) * 0.35 : 1;
   return (
     <div className="relative flex h-44 w-44 items-center justify-center">
       <span aria-hidden="true" className={`absolute inset-0 rounded-full transition-transform duration-100 ${listening ? 'bg-red-400/25' : canListen && !busy ? 'bg-primary-400/15' : 'bg-transparent'}`} style={{ transform: `scale(${ring})` }} />
       {auto && !listening && !busy && <span aria-hidden="true" className="absolute inset-3 rounded-full border-2 border-primary-400/60 animate-ping" />}
       {busy && <span aria-hidden="true" className="absolute inset-1 rounded-full border-4 border-primary-200 border-t-primary-600 animate-spin" />}
-      <button onPointerDown={onDown} onPointerUp={onUp} onPointerLeave={onLeave}
-        disabled={!canListen || busy} aria-label={listening ? 'Release to send' : 'Hold to talk'}
+      <button type="button" onClick={onClick}
+        disabled={!canListen || busy} aria-label={auto ? 'Pause microphone' : 'Start microphone'}
         className={`relative flex h-36 w-36 select-none touch-none items-center justify-center rounded-full text-white shadow-metal-xl transition ${listening ? 'scale-105 bg-red-500' : busy ? 'bg-metal-400' : 'bg-gradient-metal hover:scale-105'} disabled:cursor-not-allowed disabled:opacity-60`}>
         {icon}
       </button>
@@ -61,7 +63,7 @@ export function Conversation({ turns, pending }) {
     <div className="w-full">
       <div className="mb-2 text-xs font-bold uppercase tracking-wide text-metal-500">Conversation</div>
       <div ref={box} className="max-h-[30rem] space-y-2 overflow-y-auto rounded-xl border border-metal-200 bg-metal-50 p-3" aria-live="polite" data-testid="conversation">
-        {!turns.length && !pending && <p className="py-6 text-center text-sm text-metal-500">Hold the mic and say the heat, or press Play sample heat.</p>}
+        {!turns.length && !pending && <p className="py-6 text-center text-sm text-metal-500">Say “Kural”, then your command, or play the sample heat.</p>}
         {turns.map((t, i) => (t.who === 'you'
           ? (
             <div key={i} className="flex justify-end gap-2">
@@ -143,8 +145,9 @@ function Gauge({ el, value, range, after, lang }) {
   const out = value != null && has && (value < lo || value > hi);
   const moved = after != null && value != null && Math.abs(after - value) > 1e-9;
   return (
-    <div className="grid grid-cols-[6.5rem_1fr_6.5rem] items-center gap-3" data-testid={`gauge-${el}`}>
-      <span className="truncate text-sm font-semibold text-metal-700">{elementName(el, lang)}</span>
+    <details className="group" data-testid={`gauge-${el}`}>
+    <summary className="grid cursor-pointer grid-cols-[minmax(4rem,6.5rem)_1fr_minmax(4rem,6.5rem)] items-center gap-3 rounded-lg py-1 hover:bg-primary-50 focus-visible:ring-2 focus-visible:ring-primary-500">
+      <span className="flex min-w-0 items-center gap-1 text-sm font-semibold text-metal-700"><ChevronDown size={14} aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-180" /><span className="truncate">{elementName(el, lang)}</span></span>
       <span className="relative h-3 rounded-full bg-metal-100">
         {has && <span className="absolute inset-y-0 rounded-full bg-primary-200" style={{ left: pos(lo), width: `calc(${pos(hi)} - ${pos(lo)})` }} title={`Grade ${lo}–${hi}%`} />}
         {moved && <span className="absolute top-1/2 h-0.5 -translate-y-1/2 bg-primary-500" style={{ left: pos(Math.min(value, after)), width: `calc(${pos(Math.max(value, after))} - ${pos(Math.min(value, after))})` }} />}
@@ -155,7 +158,13 @@ function Gauge({ el, value, range, after, lang }) {
         <span className={`font-bold ${out ? 'text-yellow-700' : 'text-metal-900'}`}>{fmtPct(el, value)}</span>
         {moved && <span className="text-primary-700"><ArrowRight size={12} className="mx-0.5 inline" />{fmtPct(el, after)}</span>}
       </span>
+    </summary>
+    <div className="rounded-lg bg-metal-50 px-3 py-2 text-xs text-metal-700">
+      <p>Measured {value == null ? 'pending' : `${fmtPct(el, value)}%`}</p>
+      {has && <p>Grade range {lo}% to {hi}%{value != null && (out ? ' · Outside range' : ' · In range')}</p>}
+      {after != null && <p>Predicted after additions {fmtPct(el, after)}%</p>}
     </div>
+    </details>
   );
 }
 export function ChemistryPanel({ flow, lang }) {
@@ -269,7 +278,7 @@ export function TrySaying({ phrase, onUse, disabled }) {
       className="w-full rounded-lg border border-dashed border-primary-300 bg-primary-50/60 px-3 py-2 text-left text-sm text-primary-900 transition hover:bg-primary-100 disabled:opacity-60">
       <span className="mr-1 text-[11px] font-bold uppercase tracking-wide text-primary-700">Try saying</span>
       “{phrase}”
-      <span className="ml-1 text-[11px] text-primary-600">(tap to type it)</span>
+      <span className="ml-1 text-[11px] text-primary-600">(click to send)</span>
     </button>
   );
 }

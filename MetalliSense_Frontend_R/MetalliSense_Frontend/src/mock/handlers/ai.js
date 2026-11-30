@@ -101,7 +101,7 @@ export async function createAI(req,state,notify){
    else if(path==='/mechanical/model-info')data={status:'formula_only',message:'Browser deterministic formula mode; Python ML mechanical artifacts are not shipped'};
    else if(path==='/mechanical/ce-check'){const ce=Number(b.composition.C)+Number(b.composition.Mn)/6,lim=STANDARDS[b.grade]?.ce_max;data={carbon_equivalent:round(ce),ce_limit:lim,ce_margin:lim?round(lim-ce):null,status:!lim||ce<=lim?'PASS':'FAIL',weldability:ce<=.4?'OK':ce<=.45?'REDUCED':'POOR',budget:[{element:'C',value:b.composition.C,ce_contribution:b.composition.C,share_pct:ce?round(b.composition.C/ce*100):0},{element:'Mn/6',value:b.composition.Mn,ce_contribution:round(b.composition.Mn/6),share_pct:ce?round(b.composition.Mn/6/ce*100):0}]};}
    else if(path.startsWith('/copilot/voice/')){
-    if(path.endsWith('status'))data={tts_available:'speechSynthesis' in window,stt_available:!!(window.SpeechRecognition||window.webkitSpeechRecognition),provider:'browser',tts_provider:'browser'};
+    if(path.endsWith('status'))data={tts_available:'speechSynthesis' in window,stt_available:false,stt_provider:'browser',provider:'browser',tts_provider:'browser',message:'Use browser speech, type a turn, or play the sample heat. Audio uploads need an Agent.'};
     else if(path.endsWith('languages'))data={languages:{en:'English',hi:'Hindi',ta:'Tamil'}};
     else return {status:422,data:{detail:'Use the browser voice controls; audio uploads cannot be transcribed offline.'}};
    }else if(path==='/copilot/chat/history'){state().chat=[];data={status:'success'};}

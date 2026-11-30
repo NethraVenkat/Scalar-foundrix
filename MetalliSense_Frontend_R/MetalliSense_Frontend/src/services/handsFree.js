@@ -61,7 +61,7 @@ export function createUtteranceDetector(onUtterance, options = {}) {
 
 // Open the microphone and hand each sentence over as a 16 kHz WAV file.
 // isPaused() is checked for every frame: while it is true nothing is heard or kept.
-export async function startHandsFree({ onUtterance, onLevel = () => {}, onSpeechStart = () => {}, isPaused = () => false, capture = createMicCapture, options } = {}) {
+export async function startHandsFree({ onUtterance, onLevel = () => {}, onSpeechStart = () => {}, onSpeechEnd = () => {}, isPaused = () => false, capture = createMicCapture, options } = {}) {
   const controller = new AbortController();
   let wasSpeaking = false;
   const detector = createUtteranceDetector(pcm => onUtterance(pcmWav(pcm.buffer)), options);
@@ -75,6 +75,7 @@ export async function startHandsFree({ onUtterance, onLevel = () => {}, onSpeech
       const rms = detector.push(buffer);
       onLevel(Math.min(1, rms * 8));
       if (detector.speaking && !wasSpeaking) onSpeechStart();
+      if (!detector.speaking && wasSpeaking) onSpeechEnd();
       wasSpeaking = detector.speaking;
     },
   });

@@ -109,10 +109,12 @@ export async function startMock(){
   const api=/^\/(api\/|copilot\/|rl\/|vector\/|premelt\/|anomaly\/|alloy\/|agents\/|mechanical\/|semantic-search|health|reindex|__mock\/|analyze-with-explanation)/.test(u.pathname);
   if(!api && u.origin===location.origin)return originalFetch(input,init);
   if(!api)throw new TypeError('Demo mode blocks external request: '+u.pathname);
-  if(init.signal?.aborted)throw new DOMException('Aborted','AbortError');
+  if(requestInit.signal?.aborted)throw new DOMException('Aborted','AbortError');
   await new Promise(r=>setTimeout(r,150+Math.random()*450));
-  let body=init.body;if(typeof body==='string' && body.trim().startsWith('{')){try{body=JSON.parse(body);}catch{/* CSV handled as text */}}
-  const r=await dispatch(init.method||input.method||'GET',u.href,body);
+  let body=requestInit.body;
+  if(body instanceof Blob)body=await body.text();
+  if(typeof body==='string' && body.trim().startsWith('{')){try{body=JSON.parse(body);}catch{/* CSV handled as text */}}
+  const r=await dispatch(requestInit.method||'GET',u.href,body);
   const headers={'Content-Type':'application/json',...r.headers};
   return new Response(r.status===204?null:typeof r.data==='string'?r.data:JSON.stringify(r.data),{status:r.status,headers});
  };

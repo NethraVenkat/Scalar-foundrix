@@ -61,6 +61,7 @@ export const transcribeAudio = async (audioFile, language = null, options = {}) 
   }
 
   return postStt("/copilot/voice/transcribe", formData, {
+    ...(options.timeout ? { timeout: options.timeout } : {}),
     ...(options.signal?{signal:options.signal}:{}),
     headers: {
       "Content-Type": "multipart/form-data",

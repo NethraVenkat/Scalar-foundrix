@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: scalar-io-mock
+    runtime: static
+    rootDir: MetalliSense_Frontend_R/MetalliSense_Frontend
+    buildCommand: npm ci --include=dev && npm run build:mock
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_MOCK_MODE
+        value: "true"
+      - key: VITE_MOCK_STANDALONE
+        value: "true"
+      - key: VITE_BROWSER_STT
+        value: "false"
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
