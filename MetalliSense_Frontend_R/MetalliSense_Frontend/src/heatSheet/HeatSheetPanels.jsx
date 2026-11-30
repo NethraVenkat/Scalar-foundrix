@@ -38,7 +38,7 @@ export function StepTracker({ steps, current, onSelect }) {
 }
 
 // ── Mic button with a live level ring ───────────────────────────────────────
-export function MicButton({ listening, busy, canListen, level, onClick, icon, auto = false }) {
+export function MicButton({ listening, busy, canListen, level, onClick, icon, auto = false, label }) {
   const ring = listening ? 1 + Math.min(level, 1) * 0.35 : 1;
   return (
     <div className="relative flex h-44 w-44 items-center justify-center">
@@ -46,7 +46,7 @@ export function MicButton({ listening, busy, canListen, level, onClick, icon, au
       {auto && !listening && !busy && <span aria-hidden="true" className="absolute inset-3 rounded-full border-2 border-primary-400/60 animate-ping" />}
       {busy && <span aria-hidden="true" className="absolute inset-1 rounded-full border-4 border-primary-200 border-t-primary-600 animate-spin" />}
       <button type="button" onClick={onClick}
-        disabled={!canListen || busy} aria-label={auto ? 'Pause microphone' : 'Start microphone'}
+        disabled={!canListen || busy} aria-label={label || (auto ? 'Pause microphone' : 'Start microphone')}
         className={`relative flex h-36 w-36 select-none touch-none items-center justify-center rounded-full text-white shadow-metal-xl transition ${listening ? 'scale-105 bg-red-500' : busy ? 'bg-metal-400' : 'bg-gradient-metal hover:scale-105'} disabled:cursor-not-allowed disabled:opacity-60`}>
         {icon}
       </button>

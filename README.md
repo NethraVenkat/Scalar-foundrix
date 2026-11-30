@@ -31,6 +31,6 @@ The generated `dist` directory is the production artifact. Hash routes support r
 
 ## Mock behavior
 
-Each visitor's records persist in that browser. Gate HOLD conditions still prevent simulated melting. Sample heats and typed turns work without a microphone. Speech recognition depends on browser support and permission; spoken replies depend on installed voices. Uploaded audio transcription, actual instruments, remote ML services and real email sending are outside this standalone mock. Estimates are demonstrations and are not physical test certificates.
+Each visitor's records persist in that browser. Gate HOLD conditions still prevent simulated melting. On the Voice Heat Sheet, tap the microphone to submit the next H-1051 sample transcript, or choose **Play sample heat** to run the complete sample. Playback always reseeds H-1051, so it works again after a previous completed visit. The conversation labels the sample transcripts; no microphone permission or browser speech service is needed. Typed turns remain available, and spoken replies depend on installed voices. Uploaded audio transcription, actual instruments, remote ML services and real email sending are outside this standalone mock. Estimates are demonstrations and are not physical test certificates.
 
 The previous repository contents remain recoverable from Git history. This replacement contains the frontend mock and deployment configuration.

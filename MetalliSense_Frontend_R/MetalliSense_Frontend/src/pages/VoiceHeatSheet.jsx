@@ -22,8 +22,10 @@ import { heatImpact } from '../heatSheet/heatCost';
 import { shiftEntry, readShift, addToShift, clearShift, shiftWhatsappLink } from '../heatSheet/shiftLog';
 import { whatsappLink, heatSheetCsv } from '../heatSheet/heatReport';
 import { SAMPLE_HEAT } from '../heatSheet/sampleHeat';
+import { nextSampleLine, runSampleHeat } from '../heatSheet/sampleRunner';
 
 const api = { getHeat, getLots, updateCharge, runGateCheck, startMelting, runFullAnalysis, predictMechanical, completeHeat };
+const sampleMode = import.meta.env.VITE_MOCK_MODE === 'true' && import.meta.env.VITE_MOCK_STANDALONE === 'true';
 // Language modes: what the recogniser listens for, and which language Kural answers in.
 const MODES = {
   ta: { label: 'தமிழ்', listen: 'ta', reply: 'ta', sample: 'ta' },
@@ -81,13 +83,13 @@ export default function VoiceHeatSheet() {
     : browserReady ? 'browser'
     : wispr.ready ? 'server' : 'none';
   const [browserChoice, setBrowserChoice] = useState(null);
-  const browserAvailable = browserRecognitionSupported();
+  const browserAvailable = !sampleMode && browserRecognitionSupported();
   const offerBrowserFirst = browserAvailable && browserChoice === null && engine !== 'wispr';
   const browserFast = browserAvailable && browserChoice === true;
   const [voiceIssue, setVoiceIssue] = useState('');
   const configuredReady = microphoneSupported() && engine !== 'none';
-  const captureReady = !offerBrowserFirst && (browserFast || configuredReady);
-  const canListen = offerBrowserFirst || captureReady;
+  const captureReady = !sampleMode && !offerBrowserFirst && (browserFast || configuredReady);
+  const canListen = sampleMode || offerBrowserFirst || captureReady;
   const engineLabel = engine === 'wispr' ? 'Wispr Flow' : engine === 'browser' ? `Whisper in this browser (${bw.device === 'webgpu' ? 'GPU' : 'CPU'})` : 'offline model on the server';
 
   useEffect(() => { try { localStorage.setItem('metallisense.heatsheet.mode', mode); } catch { /* optional */ } }, [mode]);
@@ -201,7 +203,9 @@ export default function VoiceHeatSheet() {
   const newHeat = async () => {
     wakeUntil.current = 0;
     stopSpeaking();
-    try { await resetDemo(); } catch { /* backend offline: state still resets */ }
+    setVoiceIssue('');
+    if (sampleMode) await resetDemo();
+    else try { await resetDemo(); } catch { /* backend offline: state still resets */ }
     setTyped('');
     const fresh = initialState(); flowRef.current = fresh; setFlow(fresh); setInterim('');
     setTurns([{ who: 'kural', text: say('welcome', m.reply) }]);
@@ -211,7 +215,7 @@ export default function VoiceHeatSheet() {
   newHeatRef.current = newHeat;
 
   // ── Hands-free: listen whenever Kural is free; a pause in speech ends the sentence ──
-  const [handsFree, setHandsFree] = useState(() => { try { return localStorage.getItem('metallisense.heatsheet.wakeListening') !== '0'; } catch { return true; } });
+  const [handsFree, setHandsFree] = useState(() => { if (sampleMode) return false; try { return localStorage.getItem('metallisense.heatsheet.wakeListening') !== '0'; } catch { return true; } });
   const [hf, setHf] = useState('off'); // off | needs-tap | starting | listening | hearing | error
   const playingRef = useRef(false); playingRef.current = playing;
   useEffect(() => { try { localStorage.setItem('metallisense.heatsheet.wakeListening', handsFree ? '1' : '0'); } catch { /* optional */ } }, [handsFree]);
@@ -255,15 +259,25 @@ export default function VoiceHeatSheet() {
   }, [handsFree, captureReady, retryMic, browserFast, m.listen]);
 
   const playSample = async () => {
+    if (busyRef.current || playingRef.current) return;
+    playingRef.current = true;
     setPlaying(true);
     try {
-      if (flowRef.current.step !== 'charge' || flowRef.current.heatId) await newHeat();
-      for (const line of SAMPLE_HEAT[m.sample]) {
-        if (flowRef.current.step === 'done') break;
-        await runTurn(line);
-        await new Promise(r => setTimeout(r, 700));
-      }
-    } finally { setPlaying(false); }
+      await runSampleHeat({ mode: m.sample, reset: newHeat, readState: () => flowRef.current,
+        runTurn, pause: () => new Promise(resolve => setTimeout(resolve, 700)) });
+    } catch (error) { note(error.message); }
+    finally { playingRef.current = false; setPlaying(false); }
+  };
+
+  const nextDemoTurn = async () => {
+    if (busyRef.current || playingRef.current) return;
+    playingRef.current = true; setPlaying(true);
+    try {
+      if (flowRef.current.step === 'done' || (flowRef.current.step === 'charge' && !flowRef.current.heatId)) await newHeat();
+      const line = nextSampleLine(flowRef.current.step, m.sample);
+      if (line) await runTurn(line, 'H-1051 sample transcript');
+    } catch (error) { note(error.message); }
+    finally { playingRef.current = false; setPlaying(false); }
   };
 
   const downloadSheet = () => {
@@ -275,6 +289,7 @@ export default function VoiceHeatSheet() {
   const current = stepIndex(flow.step);
   const working = busy || playing;
   const status = busy ? 'Kural is processing your request'
+    : sampleMode ? (flow.step === 'done' ? 'H-1051 complete. Tap to replay the demo' : 'H-1051 demo: tap the microphone for the next turn')
     : handsFree && hf === 'hearing' ? 'Hearing you… pause when you finish'
     : handsFree && hf === 'listening' ? (['confirmStart', 'confirm'].includes(flow.step) ? 'Say "Kural", then confirm' : 'Say your heat reading or question')
     : handsFree && hf === 'needs-tap' ? 'Tap anywhere once to start hands-free listening'
@@ -296,7 +311,7 @@ export default function VoiceHeatSheet() {
                 className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${mode === id ? 'bg-gradient-metal text-white shadow-metal' : 'text-metal-700 hover:bg-primary-50'} disabled:cursor-not-allowed`}>{mm.label}</button>
             ))}
           </div>
-          <button onClick={() => { if (offerBrowserFirst) { setBrowserChoice(true); setHandsFree(true); } else setHandsFree(v => !v); }} aria-pressed={handsFree} data-testid="hands-free-toggle"
+          <button disabled={sampleMode} title={sampleMode ? 'Sample mode: tap the microphone or play the sample heat' : undefined} onClick={() => { if (offerBrowserFirst) { setBrowserChoice(true); setHandsFree(true); } else setHandsFree(v => !v); }} aria-pressed={handsFree} data-testid="hands-free-toggle"
             className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold shadow-sm transition ${handsFree ? 'border-primary-400 bg-primary-50 text-primary-800' : 'border-metal-200 bg-white text-metal-700 hover:bg-primary-50'}`}>
             <span className={`relative inline-flex h-5 w-9 rounded-full transition ${handsFree ? 'bg-primary-500' : 'bg-metal-300'}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${handsFree ? 'left-[18px]' : 'left-0.5'}`} /></span>
             Hands-free
@@ -316,9 +331,10 @@ export default function VoiceHeatSheet() {
       <div className="grid gap-5 lg:grid-cols-5">
         <Card className="lg:col-span-2" title="Speak">
           <div className="flex flex-col items-center gap-3">
-            <MicButton listening={hf === 'hearing'} busy={busy} canListen={canListen} level={level} auto={handsFree && (hf === 'listening' || hf === 'hearing')}
+            <MicButton label={sampleMode ? 'Run next H-1051 demo turn' : undefined} listening={hf === 'hearing'} busy={working} canListen={canListen} level={level} auto={handsFree && (hf === 'listening' || hf === 'hearing')}
               onClick={() => {
-                if (offerBrowserFirst) { setBrowserChoice(true); setHandsFree(true); }
+                if (sampleMode) { void nextDemoTurn(); }
+                else if (offerBrowserFirst) { setBrowserChoice(true); setHandsFree(true); }
                 else if (!handsFree) setHandsFree(true);
                 else if (hf === 'error') setRetryMic(n => n + 1);
                 else if (hf !== 'needs-tap') setHandsFree(false);

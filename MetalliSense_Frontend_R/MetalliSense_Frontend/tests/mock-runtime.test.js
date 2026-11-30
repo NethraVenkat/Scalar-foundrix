@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { dispatch, requirePort, startMock } from '../src/mock/server';
+import { handleTurn, initialState } from '../src/heatSheet/heatFlow';
+import { runSampleHeat } from '../src/heatSheet/sampleRunner';
+import { heatSheetCsv } from '../src/heatSheet/heatReport';
 
 const storage = new Map();
 globalThis.localStorage = {
@@ -47,4 +50,26 @@ it('preserves the method and body of a fetch Request object', async () => {
   expect(response.ok).toBe(true);
   expect((await response.json()).response).toMatch(/Available inventory/);
   expect(storage.has('metallisense.browser-demo.v1')).toBe(true);
+});
+
+it.each(['en', 'ta', 'tanglish', 'hi'])('completes and replays H-1051 in %s without speech or external requests', async mode => {
+  const premelt = await import('../src/services/premeltService');
+  const workflow = await import('../src/services/workflowService');
+  const mechanical = await import('../src/services/mechanicalService');
+  const sales = await import('../src/services/salesService');
+  const api = { ...premelt, ...workflow, ...mechanical, ...sales };
+  let state = initialState();
+  const replies = [];
+  await runSampleHeat({ mode, reset: async () => { await premelt.resetDemo(); state = initialState(); },
+    readState: () => state, runTurn: async line => {
+      const out = await handleTurn(state, line, api, mode === 'tanglish' ? 'ta' : mode);
+      state = out.state;
+      replies.push({ step: state.step, speech: out.speech });
+    } });
+  expect(state.step, JSON.stringify(replies)).toBe('done');
+  expect(state.heatId).toBe('H-1051');
+  expect(state.tap).toBeTruthy();
+  expect(heatSheetCsv(state)).toContain('H-1051');
+  expect(requirePort('premeltGate/store').heats.get('H-1051').status).toBe('COMPLETED');
+  expect(networkRequests).toEqual([]);
 });
